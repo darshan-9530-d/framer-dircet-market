@@ -1,0 +1,6 @@
+{
+  "name": "Farmer Direct Market",
+  "description": "Direct-to-consumer agricultural marketplace connecting regional farmers with customers for transparent price comparison, direct enquiries, and order requests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

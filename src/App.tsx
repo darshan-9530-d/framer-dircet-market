@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, ArrowRight, Check, Scale, SlidersHorizontal, ShoppingCart } from 'lucide-react';
+import { Search, ArrowRight, Check, Scale, SlidersHorizontal, ShoppingCart, Leaf, Store, ShieldCheck, LogOut } from 'lucide-react';
 import { api } from './api';
 import type { FarmerProfile, MarketStats, Product, User } from './types';
 import { ProduceImage } from './components/ProduceImage';
@@ -12,7 +12,7 @@ import { FarmerDashboard } from './components/FarmerDashboard';
 import { CustomerDashboard } from './components/CustomerDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 
-type AppView = 'market' | 'compare' | 'farms' | 'cart' | 'workspace' | 'auth';
+type AppView = 'landing' | 'market' | 'compare' | 'farms' | 'cart' | 'workspace' | 'auth';
 
 const CATEGORIES = ['All', 'Vegetables', 'Fruits', 'Grains & Pulses', 'Dairy & Honey'];
 const CART_STORAGE_KEY = 'fdm_cart_items';
@@ -35,7 +35,7 @@ function loadInitialCart(): CartEntry[] {
 }
 
 export default function App() {
-  const [view, setView] = useState<AppView>('market');
+  const [view, setView] = useState<AppView>('landing');
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -61,6 +61,7 @@ export default function App() {
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [cartItems, setCartItems] = useState<CartEntry[]>(loadInitialCart);
   const [authReturnView, setAuthReturnView] = useState<'workspace' | 'cart'>('workspace');
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
 
   useEffect(() => {
     try {
@@ -102,12 +103,22 @@ export default function App() {
   useEffect(() => {
     api
       .getMe()
-      .then((res) => setUser(res.user))
+      .then((res) => {
+        setUser(res.user);
+        if (res.user) setView('workspace');
+      })
       .catch(() => setUser(null))
       .finally(() => setAuthChecked(true));
 
     loadMarketplace();
   }, [loadMarketplace]);
+
+  useEffect(() => {
+    if (authChecked && view === 'workspace' && !user) {
+      setAuthReturnView('workspace');
+      setView('auth');
+    }
+  }, [authChecked, view, user]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -179,9 +190,7 @@ export default function App() {
   async function handleLogout() {
     await api.logout();
     setUser(null);
-    if (view === 'workspace') {
-      setView('market');
-    }
+    setView('landing');
   }
 
   function handleNavigateWorkspace() {
@@ -203,13 +212,14 @@ export default function App() {
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
-            onClick={() => setView('market')}
+            onClick={() => setView(user ? 'workspace' : 'landing')}
             className="font-display text-lg md:text-xl font-semibold tracking-tight text-[#17211B] whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B4332]"
           >
             Farmer Direct Market
           </button>
 
           {/* Zone 2: 4 Concise Single-Line Nav Links */}
+          {view !== 'landing' && view !== 'auth' && (
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#4F5D54]" aria-label="Primary">
             <button
               type="button"
@@ -267,35 +277,83 @@ export default function App() {
               {workspaceLabel}
             </button>
           </nav>
+          )}
 
           {/* Zone 3: Single Primary Action */}
           <div className="shrink-0">
             {!authChecked ? (
               <span className="text-xs text-[#5C6B61]">...</span>
             ) : user ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="px-4 py-2 text-xs font-medium text-[#17211B] border border-[#D4DDD2] hover:border-[#1B4332] rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                Sign Out
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setView('workspace')}
+                  className="hidden sm:flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#F3F5F2] transition-colors"
+                  aria-label="Open your workspace"
+                >
+                  <span className="w-8 h-8 rounded-full bg-[#1B4332] text-white flex items-center justify-center text-xs font-semibold uppercase">
+                    {user.name.charAt(0)}
+                  </span>
+                  <span className="text-left">
+                    <span className="block text-xs font-semibold text-[#17211B] leading-tight">{user.name}</span>
+                    <span className="block text-[10px] text-[#5C6B61] capitalize leading-tight">{user.role}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-9 h-9 inline-flex items-center justify-center text-[#4F5D54] border border-[#D4DDD2] hover:text-[#991B1B] hover:border-[#FECACA] rounded-lg transition-colors"
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthReturnView('workspace');
-                  setView('auth');
-                }}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#1B4332] hover:bg-[#143326] rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                Sign In
-              </button>
+              (view === 'landing' || view === 'auth') ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthInitialMode('login');
+                      setAuthReturnView('workspace');
+                      setView('auth');
+                    }}
+                    className="px-3.5 py-2 text-xs font-medium text-[#17211B] border border-[#D4DDD2] hover:border-[#1B4332] rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthInitialMode('register');
+                      setAuthReturnView('workspace');
+                      setView('auth');
+                    }}
+                    className="px-3.5 py-2 text-xs font-medium text-white bg-[#1B4332] hover:bg-[#143326] rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Create Account
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthInitialMode('login');
+                    setAuthReturnView('workspace');
+                    setView('auth');
+                  }}
+                  className="px-4 py-2 text-xs font-medium text-white bg-[#1B4332] hover:bg-[#143326] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  Sign In
+                </button>
+              )
             )}
           </div>
         </div>
 
         {/* Compact Mobile Navigation Row */}
+        {view !== 'landing' && view !== 'auth' && (
         <div className="md:hidden border-t border-[#EEF2EC] px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto text-xs font-medium text-[#4F5D54]">
           <button
             type="button"
@@ -333,18 +391,117 @@ export default function App() {
             {workspaceLabel}
           </button>
         </div>
+        )}
       </header>
 
       <main className="flex-1">
+        {view === 'landing' && (
+          <div className="overflow-hidden">
+            <section className="relative border-b border-[#E2E7E0] bg-[#F7F9F5]">
+              <div className="absolute inset-0 opacity-[0.035]" style={{ backgroundImage: 'radial-gradient(#1B4332 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
+              <div className="relative max-w-6xl mx-auto px-6 py-16 md:py-24">
+                <div className="grid lg:grid-cols-12 gap-12 items-center">
+                  <div className="lg:col-span-7 space-y-7">
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#C9D7C7] bg-white text-xs font-semibold text-[#31533C]">
+                      <Leaf className="w-3.5 h-3.5" />
+                      Karnataka&apos;s direct farm marketplace
+                    </div>
+                    <h1 className="font-display text-5xl md:text-6xl lg:text-[68px] leading-[1.02] font-semibold tracking-tight text-[#17211B] max-w-3xl">
+                      From local farms, <span className="text-[#1B4332]">straight to your table.</span>
+                    </h1>
+                    <p className="text-lg text-[#4F5D54] leading-relaxed max-w-2xl">
+                      Discover seasonal produce, compare transparent prices, and build direct relationships with verified regional growers.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthInitialMode('login');
+                          setAuthReturnView('workspace');
+                          setView(user ? 'workspace' : 'auth');
+                        }}
+                        className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[#1B4332] hover:bg-[#143326] rounded-lg shadow-sm transition-colors"
+                      >
+                        {user ? 'Open Your Dashboard' : 'Sign In'}
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthInitialMode('register');
+                          setAuthReturnView('workspace');
+                          setView(user ? 'workspace' : 'auth');
+                        }}
+                        className="px-6 py-3.5 text-sm font-semibold text-[#17211B] bg-white border border-[#D4DDD2] hover:border-[#1B4332] rounded-lg transition-colors"
+                      >
+                        {user ? 'Go to Dashboard' : 'Create Account'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5">
+                    <div className="relative rounded-2xl overflow-hidden border border-[#D7DED4] shadow-[0_24px_60px_rgba(27,67,50,0.12)]">
+                      <ProduceImage
+                        src="/assets/aistudio/WhatsApp_Image_2026-11-19_at_3.21.55_AM_21ab3e0e.jpeg"
+                        alt="Farmer marketplace produce harvest"
+                        className="w-full aspect-[4/3] object-cover"
+                      />
+                      <div className="absolute bottom-4 left-4 right-4 grid grid-cols-3 gap-2">
+                        <div className="bg-white/95 backdrop-blur-sm rounded-lg p-3 text-center">
+                          <div className="text-lg font-semibold font-mono text-[#17211B]">{stats.active_farms}</div>
+                          <div className="text-[10px] text-[#5C6B61]">Active farms</div>
+                        </div>
+                        <div className="bg-white/95 backdrop-blur-sm rounded-lg p-3 text-center">
+                          <div className="text-lg font-semibold font-mono text-[#17211B]">{stats.listed_products}</div>
+                          <div className="text-[10px] text-[#5C6B61]">Fresh listings</div>
+                        </div>
+                        <div className="bg-white/95 backdrop-blur-sm rounded-lg p-3 text-center">
+                          <div className="text-lg font-semibold font-mono text-[#17211B]">{stats.fulfilled_orders}</div>
+                          <div className="text-[10px] text-[#5C6B61]">Orders fulfilled</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="max-w-6xl mx-auto px-6 py-16">
+              <div className="text-center max-w-2xl mx-auto mb-10">
+                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C6B61]">Built for every part of the market</div>
+                <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#17211B] mt-3">One account. The right tools.</h2>
+              </div>
+              <div className="grid md:grid-cols-3 gap-5">
+                <div className="bg-white border border-[#E2E7E0] rounded-xl p-6">
+                  <div className="w-10 h-10 rounded-lg bg-[#EEF4EE] text-[#1B4332] flex items-center justify-center"><Store className="w-5 h-5" /></div>
+                  <h3 className="font-semibold text-[#17211B] mt-5">Customers</h3>
+                  <p className="text-sm text-[#5C6B61] leading-relaxed mt-2">Track orders, compare market prices, and manage enquiries from a personal dashboard.</p>
+                </div>
+                <div className="bg-white border border-[#E2E7E0] rounded-xl p-6">
+                  <div className="w-10 h-10 rounded-lg bg-[#EEF4EE] text-[#1B4332] flex items-center justify-center"><Leaf className="w-5 h-5" /></div>
+                  <h3 className="font-semibold text-[#17211B] mt-5">Farmers</h3>
+                  <p className="text-sm text-[#5C6B61] leading-relaxed mt-2">Publish harvest listings, respond to buyers, and manage incoming orders in one workspace.</p>
+                </div>
+                <div className="bg-white border border-[#E2E7E0] rounded-xl p-6">
+                  <div className="w-10 h-10 rounded-lg bg-[#EEF4EE] text-[#1B4332] flex items-center justify-center"><ShieldCheck className="w-5 h-5" /></div>
+                  <h3 className="font-semibold text-[#17211B] mt-5">Platform administrators</h3>
+                  <p className="text-sm text-[#5C6B61] leading-relaxed mt-2">Review users and listings, monitor activity, and keep the marketplace dependable.</p>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
         {view === 'auth' && (
           <AuthView
+            initialMode={authInitialMode}
             onSuccess={(loggedInUser) => {
               setUser(loggedInUser);
               setView(authReturnView === 'cart' ? 'cart' : 'workspace');
               setAuthReturnView('workspace');
             }}
             onCancel={() => {
-              setView(authReturnView === 'cart' ? 'cart' : 'market');
+              setView(authReturnView === 'cart' ? 'cart' : 'landing');
               setAuthReturnView('workspace');
             }}
           />

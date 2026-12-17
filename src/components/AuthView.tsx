@@ -5,10 +5,11 @@ import type { User } from '../types';
 interface AuthViewProps {
   onSuccess: (user: User) => void;
   onCancel: () => void;
+  initialMode?: 'login' | 'register';
 }
 
-export function AuthView({ onSuccess, onCancel }: AuthViewProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+export function AuthView({ onSuccess, onCancel, initialMode = 'login' }: AuthViewProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [role, setRole] = useState<'customer' | 'farmer'>('customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -289,7 +290,7 @@ export function AuthView({ onSuccess, onCancel }: AuthViewProps) {
               onClick={onCancel}
               className="px-4 py-2.5 text-sm font-medium text-[#4F5D54] hover:text-[#17211B] transition-colors whitespace-nowrap shrink-0"
             >
-              Back to Marketplace
+              Back to Home
             </button>
             <button
               type="submit"
